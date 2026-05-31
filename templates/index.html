@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TrashSort AI — Waste Classifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --green:#1D9E75; --green-light:#E1F5EE; --green-mid:#9FE1CB; --green-dark:#0F6E56;
+  --bg:#0a0f0d; --bg2:#111a14; --bg3:#162019; --surface:#1a2620;
+  --border:rgba(29,158,117,0.18); --border2:rgba(29,158,117,0.35);
+  --text:#e8f5f0; --text2:#8ab5a5; --text3:#4d7a69;
+  --red:#E24B4A; --amber:#EF9F27;
+  --font-display:'Syne',sans-serif; --font-body:'DM Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);overflow-x:hidden;line-height:1.7;}
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(29,158,117,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(29,158,117,0.04) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;z-index:0;}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:100;backdrop-filter:blur(16px);background:rgba(10,15,13,0.88);border-bottom:1px solid var(--border);}
+.nav-inner{max-width:1040px;margin:0 auto;padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between;}
+.nav-brand{font-family:var(--font-display);font-size:18px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:8px;text-decoration:none;}
+.nav-links{display:flex;gap:28px;list-style:none;}
+.nav-links a{font-size:13px;color:var(--text2);text-decoration:none;transition:color .2s;}
+.nav-links a:hover{color:var(--green);}
+.nav-badge{background:rgba(29,158,117,0.15);border:1px solid var(--border2);color:var(--green-mid);font-size:11px;padding:3px 10px;border-radius:999px;font-weight:500;}
+
+.page{position:relative;z-index:1;}
+
+/* HERO */
+.hero{padding:5rem 2rem 3rem;text-align:center;max-width:700px;margin:0 auto;}
+.hero-pill{display:inline-flex;align-items:center;gap:6px;background:rgba(29,158,117,0.1);border:1px solid var(--border2);color:var(--green-mid);font-size:12px;padding:5px 14px;border-radius:999px;margin-bottom:1.5rem;letter-spacing:.06em;text-transform:uppercase;}
+.hero h1{font-family:var(--font-display);font-size:clamp(36px,6vw,64px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin-bottom:1rem;}
+.hero h1 .accent{color:var(--green);}
+.hero p{font-size:16px;color:var(--text2);font-weight:300;max-width:480px;margin:0 auto 2rem;}
+
+/* UPLOAD ZONE */
+.upload-section{max-width:700px;margin:0 auto;padding:0 2rem 4rem;}
+.drop-zone{border:2px dashed var(--border2);border-radius:16px;padding:3rem 2rem;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;background:var(--bg2);position:relative;}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--green);background:rgba(29,158,117,0.06);}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.dz-icon{font-size:48px;margin-bottom:1rem;display:block;}
+.dz-title{font-family:var(--font-display);font-size:18px;font-weight:600;margin-bottom:.5rem;}
+.dz-sub{font-size:13px;color:var(--text3);}
+.dz-btn{display:inline-block;margin-top:1rem;background:var(--green);color:#fff;border:none;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:500;font-family:var(--font-body);cursor:pointer;pointer-events:none;}
+
+/* PREVIEW */
+.preview-box{display:none;margin-top:1.5rem;background:var(--bg2);border:1px solid var(--border);border-radius:16px;overflow:hidden;}
+.preview-img-wrap{width:100%;max-height:320px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0a0f0d;}
+.preview-img-wrap img{max-width:100%;max-height:320px;object-fit:contain;}
+.preview-actions{padding:1rem 1.5rem;display:flex;align-items:center;gap:12px;}
+.preview-name{font-size:13px;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.classify-btn{background:var(--green);color:#fff;border:none;padding:11px 28px;border-radius:8px;font-size:15px;font-weight:500;font-family:var(--font-body);cursor:pointer;transition:background .2s,transform .15s;display:flex;align-items:center;gap:8px;}
+.classify-btn:hover{background:var(--green-dark);transform:translateY(-1px);}
+.classify-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.clear-btn{background:transparent;color:var(--text3);border:1px solid var(--border);padding:11px 16px;border-radius:8px;font-size:13px;font-family:var(--font-body);cursor:pointer;transition:color .2s,border-color .2s;}
+.clear-btn:hover{color:var(--red);border-color:var(--red);}
+
+/* LOADING */
+.loading-box{display:none;margin-top:1.5rem;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:2.5rem;text-align:center;}
+.spinner{width:44px;height:44px;border:3px solid rgba(29,158,117,.2);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1rem;}
+.loading-text{font-size:15px;color:var(--text2);}
+.loading-sub{font-size:13px;color:var(--text3);margin-top:.4rem;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* RESULT */
+.result-box{display:none;margin-top:1.5rem;border-radius:16px;overflow:hidden;border:1px solid var(--border);animation:fadeUp .4s ease;}
+.result-header{padding:2rem 2rem 1.5rem;display:flex;align-items:center;gap:1.25rem;}
+.result-icon-wrap{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;background:rgba(29,158,117,0.12);}
+.result-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.25rem;}
+.result-category{font-family:var(--font-display);font-size:28px;font-weight:700;line-height:1.1;margin-bottom:.3rem;}
+.result-conf{font-size:14px;color:var(--text2);}
+.result-badge{display:inline-block;font-size:12px;padding:3px 12px;border-radius:999px;font-weight:500;margin-top:.5rem;}
+.badge-recycle{background:rgba(29,158,117,0.15);color:var(--green-mid);border:1px solid var(--border2);}
+.badge-general{background:rgba(226,75,74,0.12);color:#f09595;border:1px solid rgba(226,75,74,0.25);}
+
+.result-body{padding:0 2rem 2rem;}
+.disposal-box{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem;margin-bottom:1.25rem;font-size:14px;color:var(--text2);line-height:1.6;}
+.disposal-box strong{display:block;font-size:13px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.4rem;font-weight:500;}
+
+/* CONFIDENCE BAR */
+.conf-bar-wrap{margin-bottom:1.25rem;}
+.conf-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.6rem;}
+.conf-bar-bg{height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden;}
+.conf-bar-fill{height:100%;border-radius:4px;transition:width 1s ease;background:var(--green);}
+
+/* TOP 3 */
+.top3-title{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.75rem;}
+.top3-list{display:flex;flex-direction:column;gap:8px;}
+.top3-item{display:flex;align-items:center;gap:10px;font-size:13px;}
+.top3-name{flex:1;color:var(--text2);}
+.top3-pct{font-size:13px;font-weight:500;color:var(--text);min-width:42px;text-align:right;}
+.top3-bar-bg{flex:2;height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;}
+.top3-bar-fill{height:100%;border-radius:3px;background:rgba(29,158,117,.45);}
+
+.try-again-btn{margin-top:1.5rem;width:100%;background:transparent;color:var(--text2);border:1px solid var(--border2);padding:11px;border-radius:8px;font-size:14px;font-family:var(--font-body);cursor:pointer;transition:color .2s,border-color .2s;}
+.try-again-btn:hover{color:var(--green);border-color:var(--green);}
+
+/* ERROR */
+.error-box{display:none;margin-top:1.5rem;background:rgba(163,45,45,.1);border:1px solid rgba(226,75,74,.3);border-radius:12px;padding:1.25rem 1.5rem;color:#f09595;font-size:14px;}
+
+/* EXAMPLES */
+.examples-section{max-width:1040px;margin:0 auto;padding:1rem 2rem 5rem;}
+.section-tag{font-size:11px;color:var(--green);font-weight:600;letter-spacing:.12em;text-transform:uppercase;margin-bottom:.5rem;}
+.section-title{font-family:var(--font-display);font-size:26px;font-weight:700;margin-bottom:.5rem;}
+.section-sub{font-size:14px;color:var(--text2);font-weight:300;margin-bottom:2rem;}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;}
+.cat-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.25rem 1rem;text-align:center;transition:border-color .2s,transform .2s;}
+.cat-card:hover{border-color:var(--border2);transform:translateY(-3px);}
+.cat-emoji{font-size:30px;margin-bottom:8px;display:block;}
+.cat-name{font-family:var(--font-display);font-size:14px;font-weight:600;margin-bottom:3px;}
+.cat-ex{font-size:11px;color:var(--text3);}
+.cat-pill{display:inline-block;font-size:10px;padding:2px 8px;border-radius:999px;margin-top:7px;font-weight:500;}
+.pill-r{background:rgba(29,158,117,.12);color:var(--green-mid);border:1px solid var(--border);}
+.pill-g{background:rgba(226,75,74,.1);color:#f09595;border:1px solid rgba(226,75,74,.2);}
+
+/* HOW IT WORKS */
+.how-section{max-width:1040px;margin:0 auto;padding:1rem 2rem 5rem;}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;}
+.step{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.5rem;}
+.step-num{font-family:var(--font-display);font-size:40px;font-weight:800;color:rgba(29,158,117,.15);line-height:1;margin-bottom:.75rem;}
+.step-title{font-family:var(--font-display);font-size:16px;font-weight:600;margin-bottom:.4rem;}
+.step-desc{font-size:13px;color:var(--text2);line-height:1.6;}
+
+footer{border-top:1px solid var(--border);padding:1.5rem;text-align:center;font-size:13px;color:var(--text3);}
+footer span{color:var(--green);}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+@media(max-width:600px){.nav-links{display:none;}.hero{padding:3rem 1.5rem 2rem;}}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <a class="nav-brand" href="#">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/><path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/><path d="m14 16-3 3 3 3"/><path d="M8.293 13.596 7.196 9.5 3.1 10.598"/><path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843"/><path d="m13.378 9.633 4.096 1.098 1.097-4.096"/></svg>
+      TrashSort AI
+    </a>
+    <ul class="nav-links">
+      <li><a href="#classify">Classify</a></li>
+      <li><a href="#categories">Categories</a></li>
+      <li><a href="#how">How it works</a></li>
+    </ul>
+    <span class="nav-badge">Final Year Project</span>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- HERO -->
+  <div class="hero" id="classify">
+    <div class="hero-pill">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
+      AI / ML · Computer Vision
+    </div>
+    <h1>Classify Waste with<br/><span class="accent">AI Instantly</span></h1>
+    <p>Upload a photo of any waste item and our deep learning model will classify it and tell you how to dispose of it.</p>
+  </div>
+
+  <!-- UPLOAD SECTION -->
+  <div class="upload-section">
+
+    <!-- Drop zone -->
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*"/>
+      <span class="dz-icon">♻️</span>
+      <div class="dz-title">Drop your waste image here</div>
+      <div class="dz-sub">or click to browse — JPG, PNG, WEBP up to 10MB</div>
+      <span class="dz-btn">Choose Image</span>
+    </div>
+
+    <!-- Preview -->
+    <div class="preview-box" id="previewBox">
+      <div class="preview-img-wrap">
+        <img id="previewImg" src="" alt="Preview"/>
+      </div>
+      <div class="preview-actions">
+        <span class="preview-name" id="previewName"></span>
+        <button class="clear-btn" onclick="resetAll()">✕ Clear</button>
+        <button class="classify-btn" id="classifyBtn" onclick="classifyImage()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-6-6m6 6v-4m0 4h-4"/><path d="M3 10a7 7 0 1 0 14 0A7 7 0 0 0 3 10z"/></svg>
+          Classify Waste
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-box" id="loadingBox">
+      <div class="spinner"></div>
+      <div class="loading-text">Analysing your image...</div>
+      <div class="loading-sub">Running through the AI model</div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-box" id="resultBox">
+      <div class="result-header" id="resultHeader">
+        <div class="result-icon-wrap" id="resultIconWrap">
+          <span id="resultIcon"></span>
+        </div>
+        <div>
+          <div class="result-label">Detected category</div>
+          <div class="result-category" id="resultCategory"></div>
+          <div class="result-conf" id="resultConf"></div>
+          <span class="result-badge" id="resultBadge"></span>
+        </div>
+      </div>
+      <div class="result-body">
+        <div class="disposal-box">
+          <strong>Disposal Guidance</strong>
+          <span id="resultDisposal"></span>
+        </div>
+        <div class="conf-bar-wrap">
+          <div class="conf-label">Confidence</div>
+          <div class="conf-bar-bg"><div class="conf-bar-fill" id="confBarFill" style="width:0%"></div></div>
+        </div>
+        <div class="top3-title">Top predictions</div>
+        <div class="top3-list" id="top3List"></div>
+        <button class="try-again-btn" onclick="resetAll()">↩ Classify another item</button>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-box" id="errorBox">
+      <strong>⚠️ Error: </strong><span id="errorMsg"></span>
+    </div>
+
+  </div>
+
+  <!-- CATEGORIES -->
+  <div class="examples-section" id="categories">
+    <div class="section-tag">What we detect</div>
+    <div class="section-title">Waste categories</div>
+    <div class="section-sub">The model is trained to identify 6 types of waste</div>
+    <div class="cat-grid">
+      <div class="cat-card"><span class="cat-emoji">🧴</span><div class="cat-name">Plastic</div><div class="cat-ex">Bottles, bags, packaging</div><span class="cat-pill pill-r">Recyclable</span></div>
+      <div class="cat-card"><span class="cat-emoji">📄</span><div class="cat-name">Paper</div><div class="cat-ex">Newspaper, cardboard</div><span class="cat-pill pill-r">Recyclable</span></div>
+      <div class="cat-card"><span class="cat-emoji">🥫</span><div class="cat-name">Metal</div><div class="cat-ex">Cans, foil, tins</div><span class="cat-pill pill-r">Recyclable</span></div>
+      <div class="cat-card"><span class="cat-emoji">🫙</span><div class="cat-name">Glass</div><div class="cat-ex">Bottles, jars</div><span class="cat-pill pill-r">Recyclable</span></div>
+      <div class="cat-card"><span class="cat-emoji">📰</span><div class="cat-name">Cardboard</div><div class="cat-ex">Boxes, packaging</div><span class="cat-pill pill-r">Recyclable</span></div>
+      <div class="cat-card"><span class="cat-emoji">🗑️</span><div class="cat-name">General Trash</div><div class="cat-ex">Mixed, non-recyclable</div><span class="cat-pill pill-g">General waste</span></div>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="how-section" id="how">
+    <div class="section-tag">Process</div>
+    <div class="section-title">How it works</div>
+    <div class="section-sub">Three steps from image to result</div>
+    <div class="steps">
+      <div class="step"><div class="step-num">01</div><div class="step-title">Upload image</div><div class="step-desc">Take a photo or upload an image of any waste item from your device.</div></div>
+      <div class="step"><div class="step-num">02</div><div class="step-title">AI analysis</div><div class="step-desc">The CNN model preprocesses the image and runs inference to identify the waste type.</div></div>
+      <div class="step"><div class="step-num">03</div><div class="step-title">Get result</div><div class="step-desc">Receive the category, confidence score, and disposal instructions instantly.</div></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Built with ❤️ for <span>Final Year Project 2025–26</span> — TrashSort AI &nbsp;·&nbsp; Powered by TensorFlow + Flask
+</footer>
+
+<script>
+const dropZone    = document.getElementById('dropZone');
+const fileInput   = document.getElementById('fileInput');
+const previewBox  = document.getElementById('previewBox');
+const previewImg  = document.getElementById('previewImg');
+const previewName = document.getElementById('previewName');
+const classifyBtn = document.getElementById('classifyBtn');
+const loadingBox  = document.getElementById('loadingBox');
+const resultBox   = document.getElementById('resultBox');
+const errorBox    = document.getElementById('errorBox');
+
+let selectedFile = null;
+
+// Drag & drop events
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) handleFile(file);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  selectedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    previewImg.src = e.target.result;
+    previewName.textContent = file.name;
+    dropZone.style.display = 'none';
+    previewBox.style.display = 'block';
+    resultBox.style.display = 'none';
+    errorBox.style.display = 'none';
+    loadingBox.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetAll() {
+  selectedFile = null;
+  fileInput.value = '';
+  previewImg.src = '';
+  dropZone.style.display = 'block';
+  previewBox.style.display = 'none';
+  loadingBox.style.display = 'none';
+  resultBox.style.display = 'none';
+  errorBox.style.display = 'none';
+}
+
+async function classifyImage() {
+  if (!selectedFile) return;
+
+  classifyBtn.disabled = true;
+  previewBox.style.display = 'none';
+  loadingBox.style.display = 'block';
+  resultBox.style.display = 'none';
+  errorBox.style.display = 'none';
+
+  try {
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    const response = await fetch('/predict', {
+      method: 'POST',
+      body: formData
+    });
+
+    const data = await response.json();
+
+    loadingBox.style.display = 'none';
+    classifyBtn.disabled = false;
+
+    if (!response.ok || data.error) {
+      showError(data.error || 'Classification failed. Please try again.');
+      previewBox.style.display = 'block';
+      return;
+    }
+
+    showResult(data);
+
+  } catch (err) {
+    loadingBox.style.display = 'none';
+    classifyBtn.disabled = false;
+    previewBox.style.display = 'block';
+    showError('Could not connect to the server. Make sure app.py is running.');
+  }
+}
+
+function showResult(data) {
+  document.getElementById('resultIcon').textContent = data.icon || '♻️';
+  document.getElementById('resultCategory').textContent = data.display || data.category;
+  document.getElementById('resultConf').textContent = `${data.confidence}% confidence`;
+  document.getElementById('resultDisposal').textContent = data.disposal;
+
+  const badge = document.getElementById('resultBadge');
+  badge.textContent = data.recyclable ? '♻️ Recyclable' : '🗑️ General Waste';
+  badge.className = 'result-badge ' + (data.recyclable ? 'badge-recycle' : 'badge-general');
+
+  // Color the result header based on category
+  document.getElementById('resultHeader').style.background = data.color
+    ? data.color + '15' : 'rgba(29,158,117,0.08)';
+  document.getElementById('resultIconWrap').style.background = data.color
+    ? data.color + '22' : 'rgba(29,158,117,0.12)';
+
+  // Animate confidence bar
+  setTimeout(() => {
+    document.getElementById('confBarFill').style.width = data.confidence + '%';
+    const barColor = data.confidence >= 80 ? '#1D9E75' : data.confidence >= 55 ? '#EF9F27' : '#E24B4A';
+    document.getElementById('confBarFill').style.background = barColor;
+  }, 100);
+
+  // Top 3
+  const top3 = document.getElementById('top3List');
+  top3.innerHTML = '';
+  (data.top3 || []).forEach(item => {
+    top3.innerHTML += `
+      <div class="top3-item">
+        <span class="top3-name">${item.category}</span>
+        <div class="top3-bar-bg"><div class="top3-bar-fill" style="width:${item.confidence}%"></div></div>
+        <span class="top3-pct">${item.confidence}%</span>
+      </div>`;
+  });
+
+  resultBox.style.display = 'block';
+}
+
+function showError(msg) {
+  document.getElementById('errorMsg').textContent = msg;
+  errorBox.style.display = 'block';
+}
+</script>
+</body>
+</html>
