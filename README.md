@@ -142,7 +142,7 @@ http://localhost:5000
 
 ## Team
 
-- **Your Name** — ML Engineer, Computer Vision, Web Integration
+- **Uttam Utkarsh** — ML Engineer, Computer Vision, Web Integration
 
 ---
 
